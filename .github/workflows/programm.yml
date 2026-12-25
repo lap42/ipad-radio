@@ -23,7 +23,11 @@ jobs:
       name: github-pages
       url: ${{ steps.seite.outputs.page_url }}
     steps:
+      # Immer den neuesten Stand holen. Ein wiederholter Lauf bekäme sonst den alten
+      # und stieße beim Speichern mit dem inzwischen erneuerten Programmplan zusammen.
       - uses: actions/checkout@v7
+        with:
+          ref: main
 
       - name: Programmpläne holen
         run: python3 programm_holen.py
@@ -36,7 +40,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add programm.json
           git diff --cached --quiet || git commit -m "Programmplan aktualisiert"
-          git pull --rebase
           git push
 
       - name: Seite zusammenstellen
