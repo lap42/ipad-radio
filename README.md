@@ -3,6 +3,7 @@
 Ein iPad als einfaches Radio: vier Sendertasten und eine Aus-Taste.
 
 - `index.html`: die Radioseite. Sender und Stream-Adressen stehen oben im Skript.
+- `symbol.png`: das Symbol für den Home-Bildschirm, gezeichnet in `symbol.svg`.
 - `programm_holen.py`: holt die Programmpläne der Sender und schreibt `programm.json`.
 - `.github/workflows/programm.yml`: startet das täglich und veröffentlicht die Seite.
 
