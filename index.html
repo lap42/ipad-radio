@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Radio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Radio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="robots" content="noindex">
+<style>
+  /* Bewusst einfaches CSS und JavaScript, damit auch ältere iPads mitkommen. */
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; background: #14171a; overflow: hidden; }
+  body {
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #tasten { position: absolute; top: 0; right: 0; bottom: 0; left: 0; padding: 1%; }
+  button {
+    float: left; width: 48%; height: 39%; margin: 1vh 1%; padding: 8px 16px;
+    border: 6px solid transparent; border-radius: 28px;
+    color: #fff; font: inherit; font-size: 40px; font-size: 5.4vmin; font-weight: 700; line-height: 1.15;
+    text-align: center; cursor: pointer; touch-action: manipulation; -webkit-appearance: none;
+  }
+  #s0 { background: #1d4f86; }
+  #s1 { background: #9a3d12; }
+  #s2 { background: #1f6647; }
+  #s3 { background: #7a2450; }
+  #aus { width: 98%; height: 14%; background: #d90416; }
+  button.an { border-color: #fff; }
+  button:focus { outline: none; }
+  button:focus-visible { outline: 4px solid #ffd54a; outline-offset: 2px; }
+  .sendung {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    margin-top: .4em; font-size: .55em; font-weight: 400; line-height: 1.25;
+  }
+  .status { display: block; min-height: 1.4em; margin-top: .5em; font-size: .55em; font-weight: 400; }
+  @media (orientation: portrait) {
+    button { width: 98%; height: 20%; margin: .5vh 1%; }
+    #aus { height: 13%; }
+  }
+</style>
+</head>
+<body>
+<div id="tasten"></div>
+<audio id="radio" preload="none"></audio>
+<script>
+(function () {
+  var SENDER = [
+    { plan: 'dlf', name: 'Deutschlandfunk',        url: 'https://st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3' },
+    { plan: 'dlfkultur', name: 'Deutschlandfunk Kultur', url: 'https://st02.sslstream.dlf.de/dlf/02/128/mp3/stream.mp3' },
+    { plan: 'inforadio', name: 'Inforadio',              url: 'https://dispatcher.rndfnk.com/rbb/inforadio/live/mp3/mid' },
+    { plan: 'rbb888', name: 'rbb 88.8',               url: 'https://dispatcher.rndfnk.com/rbb/rbb888/live/mp3/mid' }
+  ];
+  var STILLSTAND_MS = 15000;   // so lange ohne Ton, dann neu verbinden
+
+  var radio = document.getElementById('radio');
+  var feld = document.getElementById('tasten');
+  var tasten = [];
+  var aktiv = -1;              // gewählter Sender, -1 = aus
+  var letzteZeit = 0, letzterFortschritt = 0;
+
+  function zeige(text) {
+    for (var i = 0; i < tasten.length; i++) {
+      var an = i === aktiv;
+      tasten[i].el.className = an ? 'an' : '';
+      tasten[i].el.setAttribute('aria-pressed', an ? 'true' : 'false');
+      tasten[i].status.textContent = an ? text : '';
+    }
+  }
+
+  function verbinde(text) {
+    letzteZeit = 0;
+    letzterFortschritt = Date.now();
+    zeige(text);
+    radio.src = SENDER[aktiv].url;
+    var p = radio.play();
+    if (p && p.catch) {
+      p.catch(function (e) {
+        // iOS verlangt nach einer Unterbrechung manchmal einen neuen Fingertipp.
+        if (e && e.name === 'NotAllowedError') { aus(); }
+      });
+    }
+  }
+
+  function aus() {
+    aktiv = -1;
+    radio.pause();
+    radio.removeAttribute('src');
+    radio.load();
+    zeige('');
+  }
+
+  function druecke(i) {
+    if (i === aktiv) { aus(); return; }
+    aktiv = i;
+    if ('mediaSession' in navigator && window.MediaMetadata) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: SENDER[i].name });
+    }
+    verbinde('verbindet …');
+  }
+
+  SENDER.forEach(function (s, i) {
+    var b = document.createElement('button');
+    var se = document.createElement('span');
+    var st = document.createElement('span');
+    b.type = 'button';
+    b.id = 's' + i;
+    b.appendChild(document.createTextNode(s.name));
+    se.className = 'sendung';
+    b.appendChild(se);
+    st.className = 'status';
+    b.appendChild(st);
+    b.addEventListener('click', function () { druecke(i); });
+    feld.appendChild(b);
+    tasten.push({ el: b, sendung: se, status: st });
+  });
+  var ausTaste = document.createElement('button');
+  ausTaste.type = 'button';
+  ausTaste.id = 'aus';
+  ausTaste.textContent = 'Aus';
+  ausTaste.addEventListener('click', aus);
+  feld.appendChild(ausTaste);
+  zeige('');
+
+  // Sendungsname: programm.json enthält die Programmpläne, erzeugt von programm_holen.py.
+  // Fehlt die Datei oder ist sie veraltet, bleibt die Zeile leer; das Radio läuft trotzdem.
+  var PLAN_NEU_MS = 1800000;   // alle 30 Minuten neu laden
+  var plan = {}, planGeholt = 0;
+
+  function zeigeSendungen() {
+    var jetzt = Date.now();
+    for (var i = 0; i < SENDER.length; i++) {
+      var liste = plan[SENDER[i].plan] || [], name = '';
+      for (var k = 0; k < liste.length; k++) {
+        if (liste[k][0] <= jetzt && jetzt < liste[k][1]) { name = liste[k][2]; }
+      }
+      if (tasten[i].sendung.textContent !== name) { tasten[i].sendung.textContent = name; }
+    }
+  }
+
+  function holePlan() {
+    planGeholt = Date.now();
+    var x = new XMLHttpRequest();
+    x.open('GET', 'programm.json?t=' + planGeholt);
+    x.onload = function () {
+      try { plan = JSON.parse(x.responseText).sender || {}; } catch (e) { /* alten Plan behalten */ }
+      zeigeSendungen();
+    };
+    x.onerror = function () { planGeholt = Date.now() - PLAN_NEU_MS + 60000; };  // in 1 Minute erneut
+    x.send();
+  }
+
+  function sendungsTakt() {
+    if (document.hidden) { return; }
+    if (Date.now() - planGeholt > PLAN_NEU_MS) { holePlan(); }
+    zeigeSendungen();
+  }
+  sendungsTakt();
+  setInterval(sendungsTakt, 5000);
+  document.addEventListener('visibilitychange', sendungsTakt);
+
+  // Wächter: Läuft die Abspielzeit nicht weiter, wird neu verbunden.
+  setInterval(function () {
+    if (aktiv < 0) { return; }
+    if (radio.currentTime > letzteZeit) {
+      letzteZeit = radio.currentTime;
+      letzterFortschritt = Date.now();
+      zeige('♪ spielt');
+    } else if (Date.now() - letzterFortschritt > STILLSTAND_MS) {
+      verbinde('kein Empfang, neuer Versuch …');
+    }
+  }, 1000);
+})();
+</script>
+</body>
+</html>
