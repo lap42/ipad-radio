@@ -30,7 +30,9 @@
   #s1 { background: #9a3d12; }
   #s2 { background: #1f6647; }
   #s3 { background: #7a2450; }
-  #aus { width: 98%; height: 14%; background: #d90416; }
+  #unten { float: left; display: flex; width: 98%; height: 14%; margin: 1vh 1%; }
+  #zeichen { display: block; flex: none; height: 100%; width: auto; margin-right: 2%; border-radius: 28px; pointer-events: none; }
+  #aus { float: none; flex: 1; width: auto; height: 100%; margin: 0; background: #d90416; }
   button.an { border-color: #fff; }
   button:focus { outline: none; }
   button:focus-visible { outline: 4px solid #ffd54a; outline-offset: 2px; }
@@ -41,7 +43,8 @@
   .status { display: block; min-height: 1.4em; margin-top: .5em; font-size: .55em; font-weight: 400; }
   @media (orientation: portrait) {
     button { width: 98%; height: 20%; margin: .5vh 1%; }
-    #aus { height: 13%; }
+    #unten { height: 13%; margin: .5vh 1%; }
+    #aus { width: auto; height: 100%; margin: 0; }
   }
 </style>
 </head>
@@ -124,7 +127,15 @@
   ausTaste.id = 'aus';
   ausTaste.textContent = 'Aus';
   ausTaste.addEventListener('click', aus);
-  feld.appendChild(ausTaste);
+  var unten = document.createElement('div');
+  var zeichen = document.createElement('img');
+  unten.id = 'unten';
+  zeichen.id = 'zeichen';
+  zeichen.src = 'symbol.svg';
+  zeichen.alt = '';
+  unten.appendChild(zeichen);
+  unten.appendChild(ausTaste);
+  feld.appendChild(unten);
   zeige('');
 
   // Sendungsname: programm.json enthält die Programmpläne, erzeugt von programm_holen.py.
